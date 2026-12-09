@@ -1,0 +1,172 @@
+# ============================================================
+# build-windows.yml — CI: compila o GIMP 3.2.8 com a ferramenta
+# Pincel de Selecao, empacota o instalador (Inno Setup) e
+# publica o Setup.exe como artefato (e como release, com tag).
+#
+# ATENCAO: este workflow AINDA NAO RODOU end-to-end. A primeira
+# execucao no GitHub e o teste. Coisas que podem precisar de
+# ajuste na primeira rodada:
+#   - tempo: o build completo do GIMP leva 1 a 3 h; o limite do
+#     job esta em 360 min (maximo do GitHub). Se estourar, sera
+#     preciso cachear o build ou usar um runner maior.
+#   - a lista de pacotes MSYS2 pode mudar com o tempo (ela e a
+#     lista exata de build/windows/all-deps-uni.txt da tag
+#     GIMP_3_2_8, que funcionou na maquina do autor em 2026-12-07).
+#   - o caminho do ISCC.exe se a versao do Inno Setup mudar.
+#   - o prefixo de instalacao e FIXO
+#     (/d/projetoplugingimp/gimp-3.2-build/_install) porque o
+#     instalador/empacotar-dlls.sh espera a arvore nesse caminho
+#     (o script nao aceita argumento nem variavel de ambiente).
+#     Nao troque o --prefix sem trocar o script junto.
+#
+# Baseado nos scripts oficiais do GIMP (build/windows/ da tag
+# GIMP_3_2_8) e nos comandos reais que funcionaram na maquina do
+# autor (MSYS2 CLANG64, Windows 10/11 64 bits).
+# ============================================================
+
+name: Build Windows (GIMP 3.2.8 + Selection Brush)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Baixar este repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar MSYS2 CLANG64 + dependencias do GIMP
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            git
+            mingw-w64-clang-x86_64-gettext-tools
+            mingw-w64-clang-x86_64-gi-docgen
+            mingw-w64-clang-x86_64-gobject-introspection
+            mingw-w64-clang-x86_64-libxslt
+            mingw-w64-clang-x86_64-meson
+            mingw-w64-clang-x86_64-perl
+            mingw-w64-clang-x86_64-toolchain
+            mingw-w64-clang-x86_64-vala
+            mingw-w64-clang-x86_64-aalib
+            mingw-w64-clang-x86_64-appstream
+            mingw-w64-clang-x86_64-atk
+            mingw-w64-clang-x86_64-bzip2
+            mingw-w64-clang-x86_64-cairo
+            mingw-w64-clang-x86_64-cfitsio
+            mingw-w64-clang-x86_64-drmingw
+            mingw-w64-clang-x86_64-fontconfig
+            mingw-w64-clang-x86_64-freetype
+            mingw-w64-clang-x86_64-gdk-pixbuf2
+            mingw-w64-clang-x86_64-gexiv2
+            mingw-w64-clang-x86_64-ghostscript
+            mingw-w64-clang-x86_64-glib2
+            mingw-w64-clang-x86_64-glib-networking
+            mingw-w64-clang-x86_64-gobject-introspection-runtime
+            mingw-w64-clang-x86_64-graphviz
+            mingw-w64-clang-x86_64-gtk3
+            mingw-w64-clang-x86_64-harfbuzz
+            mingw-w64-clang-x86_64-iso-codes
+            mingw-w64-clang-x86_64-json-glib
+            mingw-w64-clang-x86_64-lcms2
+            mingw-w64-clang-x86_64-libarchive
+            mingw-w64-clang-x86_64-libheif
+            mingw-w64-clang-x86_64-libjpeg-turbo
+            mingw-w64-clang-x86_64-libjxl
+            mingw-w64-clang-x86_64-libmng
+            mingw-w64-clang-x86_64-libmypaint
+            mingw-w64-clang-x86_64-libpng
+            mingw-w64-clang-x86_64-librsvg
+            mingw-w64-clang-x86_64-libtiff
+            mingw-w64-clang-x86_64-libwebp
+            mingw-w64-clang-x86_64-libwmf
+            mingw-w64-clang-x86_64-maxflow
+            mingw-w64-clang-x86_64-mypaint-brushes2
+            mingw-w64-clang-x86_64-openexr
+            mingw-w64-clang-x86_64-openjpeg2
+            mingw-w64-clang-x86_64-pango
+            mingw-w64-clang-x86_64-poppler
+            mingw-w64-clang-x86_64-poppler-data
+            mingw-w64-clang-x86_64-python
+            mingw-w64-clang-x86_64-python-gobject
+            mingw-w64-clang-x86_64-qoi
+            mingw-w64-clang-x86_64-xz
+            mingw-w64-clang-x86_64-zlib
+            mingw-w64-clang-x86_64-cmake
+
+      - name: Clonar o fonte do GIMP 3.2.8
+        run: |
+          git clone --depth 1 --branch GIMP_3_2_8 https://gitlab.gnome.org/GNOME/gimp.git gimp-3.2-fonte
+          cd gimp-3.2-fonte
+          git submodule update --init
+
+      - name: Registrar a ferramenta no fonte (copia + registro)
+        run: |
+          python integracao-total/aplicar-registro.py "$GITHUB_WORKSPACE/gimp-3.2-fonte"
+
+      - name: Configurar o build (meson)
+        run: |
+          cd gimp-3.2-fonte
+          meson setup _build-clang64 \
+            --prefix="/d/projetoplugingimp/gimp-3.2-build/_install" \
+            -Drelocatable-bundle=yes -Dpkgconfig.relocatable=true \
+            -Denable-default-bin=enabled
+
+      - name: Compilar o GIMP (ninja)
+        run: |
+          ninja -C gimp-3.2-fonte/_build-clang64
+
+      - name: Instalar o GIMP compilado
+        run: |
+          ninja -C gimp-3.2-fonte/_build-clang64 install
+
+      - name: Juntar as DLLs de runtime na arvore (empacotar-dlls.sh)
+        run: |
+          bash instalador/empacotar-dlls.sh
+
+      - name: Teste rapido - o GIMP empacotado abre?
+        run: |
+          /d/projetoplugingimp/gimp-3.2-build/_install/bin/gimp-console-3.2.exe --version
+
+      - name: Apagar os .pdb (o GIMP tentaria executa-los como plug-ins)
+        run: |
+          find "/d/projetoplugingimp/gimp-3.2-build/_install" -name '*.pdb' -delete
+
+      - name: Instalar o Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' /?
+
+      - name: Compilar o instalador
+        shell: pwsh
+        run: |
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' /DInstallTree="D:\projetoplugingimp\gimp-3.2-build\_install" instalador\instalador-gimp.iss
+
+      - name: Publicar o instalador como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: gimp-3.2-selection-brush-setup
+          path: instalador/Output/GIMP-3.2-Selection-Brush-Setup.exe
+          if-no-files-found: error
+
+      - name: Publicar release (so com tag v*)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: instalador/Output/GIMP-3.2-Selection-Brush-Setup.exe
+          generate_release_notes: true
