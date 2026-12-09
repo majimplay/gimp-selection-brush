@@ -1,268 +1,156 @@
-# Pincel de Seleção — GIMP 3.2.8
+# Instalador — GIMP 3.2.8 integrado (Windows)
 
-Um pincel que pinta a **máscara de seleção** do GIMP, com o **Modo nativo**
-do GIMP (Substituir / Adicionar / Subtrair / Interseção). Nasceu da
-necessidade de contornar o olho de um gato — coisa que a Varinha Mágica
-não consegue, porque a íris é verde, a pupila é preta e o brilho é
-branco, três cores distantes demais para uma seleção por cor.
+Empacota um GIMP 3.2.8 **já compilado com a ferramenta Pincel de
+Seleção dentro** num instalador `.exe` (Inno Setup 6 ou 7), que instala
+por padrão em `C:\Program Files\GIMP 3.2 Selection Brush`
+(a pasta pode ser mudada durante a instalação).
 
-> **Status (2026-12-07): funcionando.** O plugin-janela foi testado no
-> GIMP 3.2.8 instalado, e a ferramenta integrada foi compilada do
-> código-fonte (tag `GIMP_3_2_8`, MSYS2 CLANG64, build `2751/2751`
-> sem erros) e testada no canvas — inclusive no olho da astronauta
-> a 1000% de zoom. O instalador compilou e instalou (exit code 0,
-> Inno Setup 7.1.1), mas o GIMP instalado não abriu: faltavam as
-> DLLs de runtime do MSYS2. Corrigido com o fluxo de distribuição
-> (`-Drelocatable-bundle=yes` + `instalador/empacotar-dlls.sh`,
-> veja abaixo). O workflow de CI em `.github/workflows/` ainda
-> **não rodou end-to-end**: a primeira execução é o teste.
+## Importante: o que este instalador é (e o que não é)
 
-## As duas formas de usar
+- **Não compila nada.** O empacotamento roda na máquina de quem já
+  compilou o GIMP com a ferramenta — é só copiar a árvore já
+  instalada (`ninja install`) para dentro de um `.exe` de setup.
+- **Não inclui o plugin-janela** (`plugin-janela/`). O GIMP
+  integrado já tem a ferramenta Selection Brush no núcleo; o
+  plugin-janela seria redundante.
+- **Não inclui os arquivos `.pdb`** (símbolos de debug): o script
+  de instalação do GIMP copia um `.pdb` para junto de cada plug-in,
+  e o GIMP tenta executá-los como plug-ins ("Exec format error").
+  O `.iss` exclui `*.pdb` do pacote.
 
-| | **Plugin-janela** (`plugin-janela/`) | **GIMP integrado** (`integracao-total/` + `instalador/`) |
-|---|---|---|
-| O que é | Um plugin libgimp instalável, que abre o pincel numa janela auxiliar com prévia da imagem | A ferramenta **dentro** do GIMP: ícone na caixa de ferramentas, no grupo Retângulo/Elipse |
-| Instala em | GIMP 3.2.8 oficial, com `gimptool-3.2` | Requer compilar o GIMP 3.2.8 do fonte, ou usar o instalador pronto (Windows) |
-| Mouse | Na prévia da janela auxiliar | Direto no canvas, com o zoom e o pan do próprio GIMP |
-| Borda da seleção | Pontilhado animado ("marching ants") desenhado na prévia | "Marching ants" nativa do GIMP |
-| Círculo do pincel | Sim, na prévia | Sim, no canvas (v4) |
-| Dificuldade | Fácil: um `.bat` | Trabalhosa: build completo do GIMP (1–3 h na primeira vez) |
+## Requisitos para empacotar
 
-**Em comum:** Modo nativo do GIMP (os 4 botões), raio de 1 a 200 px,
-Substituir e Interseção tratados **por traço** (não por pincelada:
-sem isso, em Substituir só a última pincelada ficaria, e em
-Interseção o traço encolheria a cada dab) e um traço = um passo de
-undo (`Ctrl+Z` desfaz o traço inteiro).
+1. Windows 10/11 64 bits.
+2. A árvore do GIMP já compilada e instalada **em modo de
+   distribuição** (`-Drelocatable-bundle=yes`), com a ferramenta
+   dentro e com as DLLs de runtime já juntadas — por exemplo
+   `D:\projetoplugingimp\gimp-3.2-build\_install`, com
+   `bin\gimp-3.2.exe` funcionando. Veja "Antes de empacotar" abaixo
+   e [`../integracao-total/INTEGRACAO_TOTAL.md`](../integracao-total/INTEGRACAO_TOTAL.md).
+3. [Inno Setup 6 ou 7](https://jrsoftware.org/isdl.php) instalado
+   (gratuito). O `empacotar.bat` procura o `ISCC.exe` por conta
+   própria, inclusive instalação por usuário em
+   `%LOCALAPPDATA%\Programs\Inno Setup 7\`.
 
-## Instalação rápida — plugin-janela (recomendado para começar)
+## Antes de empacotar: modo de distribuição (DLLs + relocatable)
 
-Requisitos: Windows 10/11 64 bits, GIMP 3.2.8 e MSYS2 com o pacote
-do GIMP (`mingw-w64-clang-x86_64-gimp`, que traz o `gimptool-3.2`).
-
-1. Baixe esta pasta `plugin-janela/` (ou o repositório inteiro).
-2. Dê dois cliques em **`instalar-plugin.bat`**.
-   Ele verifica `gimptool-3.2`, `clang` e `pkg-config`, compila
-   (`gimptool-3.2 --build selecao-avancada-v2.c`) e instala
-   (`gimptool-3.2 --install selecao-avancada-v2.c`).
-   Se algo faltar, ele diz o que falta em vez de falhar em silêncio.
-3. Feche o GIMP e abra de novo.
-4. O pincel está em **Ferramentas → Selection Tools → Pincel de
-   seleção (janela auxiliar)**.
-
-Sem o `.bat`, no terminal MSYS2 **CLANG64**, na pasta
-`plugin-janela/`:
-
-```bash
-gimptool-3.2 --build selecao-avancada-v2.c
-gimptool-3.2 --install selecao-avancada-v2.c
-```
-
-Detalhes em [`plugin-janela/README.md`](plugin-janela/README.md).
-
-## Instalação — GIMP integrado (a ferramenta dentro do GIMP)
-
-Há dois caminhos:
-
-- **Instalador pronto (Windows):** veja
-  [`instalador/README.md`](instalador/README.md). Ele empacota um
-  GIMP 3.2.8 já compilado com a ferramenta dentro, e instala em
-  `C:\Program Files\GIMP 3.2 Selection Brush`. O empacotamento roda
-  na máquina de quem compilou o GIMP (com o Inno Setup); o
-  instalador **não** inclui o plugin-janela — o GIMP integrado já
-  tem a ferramenta.
-- **Compilar você mesmo:** passo a passo completo em
-  [`integracao-total/INTEGRACAO_TOTAL.md`](integracao-total/INTEGRACAO_TOTAL.md)
-  — dependências (`pacman`, 53 pacotes `mingw-w64-clang-x86_64-*`),
-  clone do fonte (`--branch GIMP_3_2_8`), `aplicar-registro.py`
-  (copia os 4 arquivos da ferramenta para `app/tools/` e aplica o
-  registro em `gimp-tools.c`, `meson.build` e `toolrc`),
-  `meson setup` + `ninja` + `ninja install`.
-
-Antes de empacotar, a árvore precisa estar em **modo de
-distribuição**: o build padrão é modo de desenvolvimento (com
-`-Drelocatable-bundle=no`), e um instalador feito dele instala um
-GIMP que não abre em outro PC — faltam as DLLs de runtime do MSYS2
-(`libglib-2.0-0.dll`, `libgobject`, `libintl`, `libgio`...) e os
-caminhos dos dados apontam para a pasta do build. Reconfigure para
-`yes`, recompile, junte as DLLs e só então apague os `*.pdb` e rode
-o `empacotar.bat` (passo a passo completo em
-[`integracao-total/INTEGRACAO_TOTAL.md`](integracao-total/INTEGRACAO_TOTAL.md#distribuir-instalador),
-seção "Distribuir (instalador)"):
+O build padrão é modo de **desenvolvimento**
+(`-Drelocatable-bundle=no`): as DLLs de runtime ficam no MSYS2 e
+os caminhos dos dados são gravados apontando para a pasta do build.
+Um instalador feito dessa árvore instala um GIMP que não abre em
+outro PC — falha com `libglib-2.0-0.dll não foi encontrado` (e
+depois `libgobject`, `libintl`, `libgio`...). Antes do
+`empacotar.bat`, no terminal CLANG64:
 
 ```bash
 cd /d/projetoplugingimp/gimp-3.2-fonte
+meson configure _build-clang64 | grep -i relocatable
+# se estiver "no", reconfigure:
 meson setup --reconfigure _build-clang64 -Drelocatable-bundle=yes
 ninja -C _build-clang64
 ninja -C _build-clang64 install
+
+# junte as DLLs de runtime na árvore (na pasta do repositório):
 bash instalador/empacotar-dlls.sh
+# Passa o ldd em todo .exe/.dll, copia as DLLs do CLANG64 para
+# bin/, schemas do GLib, loaders do gdk-pixbuf, ícones
+# Adwaita/hicolor, typelibs e módulos GIO — e testa o gimp-console
+# SEM o MSYS2 no PATH, que é a prova de que o pacote funciona num
+# PC sem o MSYS2.
+
+# apague os .pdb (símbolos de debug):
 find /d/projetoplugingimp/gimp-3.2-build/_install -name '*.pdb' -delete
 ```
 
-Os arquivos `*.pdb` precisam ser apagados porque o script de
-instalação do GIMP copia os símbolos de debug para junto de cada
-plug-in, e o GIMP tenta executá-los como plug-ins ("Exec format
-error"). São só símbolos de debug; apagar não afeta nada.
+O passo a passo completo, com o porquê de cada passo, está em
+[`../integracao-total/INTEGRACAO_TOTAL.md`](../integracao-total/INTEGRACAO_TOTAL.md)
+(seção "Distribuir (instalador)"). A CI faz tudo isso sozinha.
 
-## Como testar — o olho do gato
+## Empacotar
 
-1. Abra a foto do gato (ou a da astronauta).
-2. Escolha o **Selection Brush** na caixa de ferramentas (grupo
-   Retângulo/Elipse) ou em **Ferramentas → Selection Tools →
-   Selection Brush**. No plugin-janela, abra o pincel pelo menu.
-3. Nas opções, deixe Modo = **Adicionar** e Raio = 20.
-4. Dê zoom no canvas (400%–1000%) e contorne a íris. A borda
-   "marching ants" aparece sozinha.
-5. Troque o Modo para **Subtrair** e apague o excesso na pálpebra.
-6. Com a seleção ativa, pinte de vermelho dentro dela com o Pincel
-   normal (ou o Balde de Tinta): a cor fica só dentro do olho.
-7. `Ctrl+Z` desfaz um traço inteiro; `Ctrl+Shift+A` limpa a seleção.
+Dois cliques em **`empacotar.bat`**. Ele verifica se a árvore
+existe (com `bin\gimp-3.2.exe`), localiza o `ISCC.exe` do Inno
+Setup e compila o `instalador-gimp.iss`. O instalador sai em:
 
-### Por que a Varinha Mágica falha no olho
+```
+instalador\Output\GIMP-3.2-Selection-Brush-Setup.exe
+```
 
-A varinha seleciona só pixels contíguos parecidos com o ponto
-clicado. No olho do gato, íris verde + pupila preta + brilho branco
-são três cores distantes: num teste, a varinha na íris pegou só
-4.305 px de um olho de ~16.493 px, deixando pupila e brilho fora.
-O pincel não depende da cor: ele pinta a máscara onde o mouse passa.
+Se a árvore estiver em outro caminho, passe como argumento:
+
+```bat
+empacotar.bat D:\outro\caminho\_install
+```
+
+Ou edite o caminho padrão `InstallTree` no início do
+`instalador-gimp.iss` (a opção `/DInstallTree=...` da linha de
+comando tem prioridade sobre o padrão do arquivo).
+
+Na mão, no prompt de comando, nesta pasta, com o `ISCC.exe` no
+PATH, ou com o caminho completo dele, por exemplo na instalação
+por usuário do Inno Setup 7:
+
+```bat
+"C:\Users\%USERNAME%\AppData\Local\Programs\Inno Setup 7\ISCC.exe" instalador-gimp.iss
+```
+
+Ou abra o `instalador-gimp.iss` no Inno Setup Compiler e compile
+por lá.
+
+## O que o instalador faz
+
+- Copia a árvore inteira (`bin`, `lib`, `share`, etc., menos os
+  `*.pdb`) para a pasta escolhida na instalação, por padrão
+  `C:\Program Files\GIMP 3.2 Selection Brush`.
+- Cria atalhos para `bin\gimp-3.2.exe` no **Menu Iniciar** e (se
+  marcado) na **área de trabalho**.
+- Cria o **desinstalador** (Painel de Controle → Programas, ou o
+  atalho "Desinstalar" no Menu Iniciar).
+- Oferece abrir o GIMP no fim da instalação.
+- Requer privilégios de administrador (instala em `Program Files`).
+
+## Testar o instalador
+
+1. Rode o `Setup.exe` numa máquina (ou VM) limpa, sem o MSYS2.
+2. Abra o GIMP instalado e confira: a ferramenta **Selection
+   Brush** tem que estar no grupo Retângulo/Elipse da caixa de
+   ferramentas (ou em Ferramentas → Selection Tools → Selection
+   Brush).
+3. Teste o fluxo do olho do gato (veja o `README.md` principal):
+   Modo Adicionar, raio 20, zoom 400%–1000%, corrigir em Subtrair.
 
 ## Solução de problemas
 
-- **`gimptool-3.2: command not found`** — o pacote
-  `mingw-w64-clang-x86_64-gimp` não está instalado no CLANG64.
-  Rode `pacman -S mingw-w64-clang-x86_64-clang
-  mingw-w64-clang-x86_64-pkg-config mingw-w64-clang-x86_64-gimp`.
-- **`gimp_ui_init: too many arguments`** — não acontece mais na v3:
-  no GIMP 3.2, `gimp_ui_init` recebe um só argumento (`prog_name`).
-- **`gimp_tool_info_new: assertion 'help_id != NULL' failed`** (só
-  na integração total) — corrigido: o registro da ferramenta agora
-  passa um `help_id`. Se você vir esse erro, está com uma versão
-  antiga de `gimpselectionbrushtool.c`.
-- **Aviso `missing tools in toolrc file` ao abrir o GIMP
-  integrado** — benigno: o `toolrc` do seu perfil foi escrito antes
-  da ferramenta existir, então o GIMP usa o `toolrc` padrão (que
-  já tem o pincel no grupo). Some sozinho quando o GIMP reescrever
-  o `toolrc` ao fechar; ou apague `%APPDATA%\GIMP\3.2\toolrc`.
-- **Build do GIMP trava em `gimpcontext_pdb.h: Permission denied`**
-  — corrida do `ninja` paralelo com a geração de headers no
-  Windows. Rode o `ninja` de novo (ele continua de onde parou);
-  se repetir, `ninja -C _build-clang64 -j1`.
-- **GIMP instalado não abre: `libglib-2.0-0.dll` (ou
-  `libgobject-2.0-0.dll`, `libintl-8.dll`, `libgio-2.0-0.dll`)
-  "não foi encontrado"** — o `ninja install` não copia as DLLs de
-  runtime do MSYS2 (elas ficam em `C:\msys64\clang64\bin`), e o
-  GIMP só abria antes porque o terminal CLANG64 põe essa pasta no
-  PATH. Não adianta copiar uma DLL só: faltam dezenas. Refaça o
-  fluxo de distribuição: `meson setup --reconfigure _build-clang64
-  -Drelocatable-bundle=yes`, `ninja` + `ninja install`,
-  `bash instalador/empacotar-dlls.sh`, apague os `*.pdb` e gere o
-  instalador de novo (veja "Instalação — GIMP integrado" acima).
-- **A ferramenta não aparece no grupo Retângulo/Elipse** — o
-  `toolrc` atualizado só vale para perfis novos. Arraste a
-  ferramenta para o grupo no editor da caixa de ferramentas, ou
-  apague o `toolrc` do perfil e deixe o GIMP recriar.
+- **GIMP instalado não abre: `libglib-2.0-0.dll` (ou `libgobject`,
+  `libintl`, `libgio`) "não foi encontrado"** — a árvore foi
+  empacotada sem as DLLs de runtime e/ou com
+  `-Drelocatable-bundle=no`. Refaça o fluxo de "Antes de empacotar"
+  acima e gere o instalador de novo. Não adianta copiar uma DLL só:
+  faltam dezenas.
+- **GIMP instalado abre, mas para de abrir se a pasta do build
+  (`_install`) for renomeada/apagada** — o `loaders.cache` do
+  gdk-pixbuf ainda tinha caminhos absolutos para
+  `D:/projetoplugingimp/.../_install` (testado em 2026-12-09: com
+  `_install` renomeado para `_install.bak`, o instalado carrega a
+  splash e fecha sem abrir). O `empacotar-dlls.sh` novo (passo 4)
+  reescreve o cache para caminhos relativos, que o gdk-pixbuf
+  relocatable resolve a partir do prefixo instalado. **Não apague
+  o `loaders.cache`**: sem ele o gdk-pixbuf não carrega nenhum
+  loader e os ícones/imagens somem. Para testar antes de publicar:
+  renomeie `_install` para `_install.bak` e abra o GIMP instalado
+  — se abrir, está validado. O `empacotar.bat` novo aborta se o
+  cache ainda tiver caminho absoluto.
 
-## Por que existem duas versões (e o limite da arquitetura)
+## Publicação automática (CI)
 
-Plugin externo (libgimp) **não pode** virar ferramenta do GIMP:
-ele não herda de `GimpSelectionTool`, não registra ferramenta na
-caixa de ferramentas, não recebe o mouse do canvas e não muda o
-modo das ferramentas nativas. `GimpSelectionTool` vive em
-`app/tools/gimpselectiontool.c`, dentro do código-fonte do GIMP —
-uma ferramenta nova só existe ali, recompilando o GIMP. Por isso
-este repositório tem as duas partes, e cada uma diz claramente o
-que ela é.
-
-Também não existe botão global de modo: o GIMP já tem o Modo
-(Substituir/Adicionar/Subtrair/Interseção) em cada ferramenta de
-seleção. O pincel usa esse Modo nativo — na ferramenta integrada,
-lendo `options->operation`; no plugin-janela, com um seletor de
-Modo na janela que vale só para ela.
-
-## Estrutura do repositório
-
-```
-.
-├── README.md                  <- este arquivo
-├── LICENSE                    <- MIT
-├── plugin-janela/             <- plugin libgimp instalável (v3)
-│   ├── selecao-avancada-v2.c
-│   ├── instalar-plugin.bat
-│   └── README.md
-├── integracao-total/          <- ferramenta do núcleo do GIMP (v4)
-│   ├── gimpselectionbrushtool.c / .h
-│   ├── gimpselectionbrushtool-options.c / .h
-│   ├── aplicar-registro.py    <- copia os arquivos e aplica o registro
-│   ├── registro-tools.txt     <- trechos exatos (gimp-tools.c, meson.build, toolrc)
-│   └── INTEGRACAO_TOTAL.md    <- passo a passo completo (Linux e Windows)
-├── instalador/                <- Inno Setup: empacota o GIMP já compilado
-│   ├── instalador-gimp.iss
-│   ├── empacotar.bat
-│   ├── empacotar-dlls.sh      <- junta as DLLs de runtime na árvore
-│   └── README.md
-├── docs/
-│   └── prompt-para-outra-ia.txt  <- prompt para outra IA reproduzir o trabalho
-└── .github/workflows/
-    └── build-windows.yml      <- CI: compila o GIMP + instalador no GitHub
-```
-
-> Nota: `integracao-total/INTEGRACAO_TOTAL.md` foi escrito durante
-> o desenvolvimento e ainda traz notas da época ("não compilado
-> aqui", "falta recompilar e testar"). O build já foi feito depois
-> disso na máquina do autor e funcionou — vale o que está neste
-> README como estado atual.
-
-## Créditos e como foi feito
-
-Feito por **Fabricio** (Bragança Paulista, Brasil), com ajuda de
-**Muse**, assistente de IA da Meta — e com a colaboração de outra
-IA, que escreveu a primeira versão funcional do plugin-janela.
-O trabalho inteiro foi feito em conversa, em português, com testes
-reais a cada passo: o plugin-janela foi compilado com `gimptool`
-no MSYS2 CLANG64, e a ferramenta integrada foi verificada contra o
-código-fonte real da tag `GIMP_3_2_8` e compilada com
-`meson` + `ninja` até `2751/2751`.
-
-**Outras IAs podem reproduzir este trabalho:** o prompt completo
-está em [`docs/prompt-para-outra-ia.txt`](docs/prompt-para-outra-ia.txt)
-— é o resumo da conversa original, em texto, sem imagens.
-
-## Licença
-
-MIT — veja [`LICENSE`](LICENSE). Use, modifique e distribua
-livremente, mantendo o aviso de copyright. GIMP é marca da equipe
-do GIMP (GNU Image Manipulation Program), licenciado sob GPLv3+;
-este repositório contém apenas o código novo do pincel e os scripts
-de build/empacotamento, não o código do GIMP.
-
----
-
-## English (short version)
-
-**Selection Brush for GIMP 3.2.8** — a brush that paints the
-selection mask, using GIMP's native Mode (Replace / Add / Subtract /
-Intersect). It was born from selecting a cat's eye, which the Magic
-Wand can't do (green iris + black pupil + white highlight).
-
-Two ways to install:
-
-- **Window plug-in** (`plugin-janela/`): an installable libgimp
-  plug-in (`gimptool-3.2 --install selecao-avancada-v2.c`, or just
-  double-click `instalar-plugin.bat`). It opens the brush in an
-  auxiliary window with an image preview, animated marching ants
-  and a brush circle. Works with the official GIMP 3.2.8.
-- **Integrated tool** (`integracao-total/` + `instalador/`): the
-  brush as a real GIMP tool — toolbox icon (Rectangle/Ellipse
-  group), native Mode buttons, Brush radius in Tool Options, mouse
-  on the canvas, native marching ants, brush circle on the canvas.
-  Requires building GIMP 3.2.8 from source (MSYS2 CLANG64,
-  `meson` + `ninja`; full guide in
-  `integracao-total/INTEGRACAO_TOTAL.md`) or using the Windows
-  installer built from an already-compiled tree
-  (`instalador/README.md`).
-
-An external plug-in cannot register a toolbox tool — that is only
-possible inside GIMP's source tree (`app/tools/`), which is why
-both versions exist. License: MIT. Made by Fabricio (Brazil) with
-help from Muse (Meta's AI assistant). A full prompt for other AIs
-to reproduce this work is in `docs/prompt-para-outra-ia.txt`
-(Portuguese).
+O workflow [`.github/workflows/build-windows.yml`](../.github/workflows/build-windows.yml)
+faz tudo isso no GitHub: compila o GIMP (com
+`-Drelocatable-bundle=yes`), instala, junta as DLLs de runtime,
+apaga os `.pdb`, compila o instalador com o Inno Setup e publica o
+`Setup.exe` como artefato (e como release, quando houver tag). As
+2 primeiras execuções (09/12/2026) falharam no passo "Configurar
+o build (meson)" por falta do `babl-0.1` — a lista de pacotes do
+workflow não tinha `babl` nem `gegl`, corrigido em 2026-12-09
+adicionando `mingw-w64-clang-x86_64-babl` e
+`mingw-w64-clang-x86_64-gegl`. Depois de subir essa correção, a
+próxima execução é o teste.
