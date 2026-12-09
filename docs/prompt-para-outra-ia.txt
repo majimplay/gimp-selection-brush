@@ -1,0 +1,114 @@
+PROMPT PARA OUTRA IA — PLUGIN DE SELEÇÃO AVANÇADA PARA GIMP 3.2.6 (C/GEGL)
+(ATUALIZADO: sem botão global — usar o Modo nativo do GIMP)
+
+Contexto resumido da conversa:
+Eu testei antes um editor de imagens em Python (Tkinter + Pillow) e fiz
+um fluxo de seleção no olho de um gato laranja de olhos verdes
+(foto 1536x864): a varinha mágica na íris verde selecionou só 4.305 px
+de um olho de ~16.493 px, deixando pupila preta e brilho branco fora;
+o pincel seletor selecionou o olho inteiro; um erro proposital na
+pálpebra foi corrigido no modo Subtrair; e um coração vermelho foi
+pintado dentro da seleção. O editor Python redimensionava a imagem
+para 900x620 ao abrir. Agora quero o mesmo fluxo como plugin do GIMP.
+
+Atualização importante (não ignore):
+O GIMP JÁ TEM, para cada ferramenta de seleção, um botão "Modo" nas
+opções da ferramenta, com 4 modos: Substituir a seleção atual,
+Adicionar à seleção, Subtrair da seleção e Interseção com a seleção
+atual. Eu não tinha visto antes. Portanto NÃO crie um botão global
+novo, NÃO crie um toggle global Adicionar/Subtrair, e NÃO invente um
+modo global que valha para todas as ferramentas. O pincel seletor
+deve simplesmente usar o Modo nativo do GIMP, como as ferramentas
+Retângulo, Livre e Varinha já fazem.
+
+Tarefa:
+Crie o código completo, com comentários explicativos em pt-BR, de um
+plugin de seleção avançada para o GIMP 3.2.6, em C, usando libgimp
+(GIMP 3.0 API, válida para a série 3.*) e GEGL, com interface GTK 3.
+
+Requisitos funcionais:
+1. Pincel de seleção, compatível com o GIMP: uma ferramenta que, em
+   vez de pintar pixels, pinta a máscara de seleção. Ao arrastar o
+   mouse, o traço aplica o Modo atual da ferramenta (o mesmo Modo
+   das demais ferramentas de seleção): Substituir, Adicionar,
+   Subtrair ou Interseção. Isso permite contornar formas complexas
+   (o olho do gato) com precisão de pixel.
+2. Pintar coração na seleção: com o olho selecionado, desenhar e
+   preencher um coração vermelho contido dentro da seleção.
+
+Restrição arquitetural importante (não ignore, não finja que não existe):
+Plugins do GIMP são processos externos (libgimp/PDB). Eles NÃO podem
+herdar de GimpSelectionTool/GimpTool, NÃO podem registrar uma
+ferramenta nova na caixa de ferramentas e NÃO recebem eventos de
+mouse do canvas do GIMP. GimpSelectionTool é código interno, em
+app/tools/gimpselectiontool.c no source tree do GIMP. O Modo das
+ferramentas nativas vive nas GimpSelectionOptions de cada ferramenta
+(campo options->operation, do tipo GimpChannelOps).
+Por isso, entregue em DUAS partes, deixando claro o que cada uma é:
+- Parte A (instalável): um plugin libgimp de verdade (subclasse de
+  GimpPlugIn, GimpImageProcedure, GIMP_MAIN), instalável com
+  `gimptool-3.2 --install selecao-avancada.c`, aparecendo em
+  <Image>/Tools/Selection Tools. Ele deve abrir uma janela própria
+  com preview da imagem, onde o mouse pinta a seleção
+  (button-press/motion/button-release no GtkDrawingArea), com um
+  seletor de Modo com as MESMAS 4 opções do GIMP (Substituir,
+  Adicionar, Subtrair, Interseção) — esse seletor vale só para a
+  janela do plugin, não é um botão global e não muda as outras
+  ferramentas. A pincelada é aplicada via GEGL no buffer do canal
+  de seleção (formato "Y float"), com fallback para
+  gimp_image_select_ellipse() por pincelada, usando o
+  GimpChannelOps correspondente ao Modo escolhido. Inclua também um
+  segundo procedimento que pinta o coração vermelho dentro da
+  seleção atual (coração paramétrico, gimp_image_select_polygon()
+  com INTERSECT, depois gimp_drawable_edit_fill() com foreground
+  vermelho, restaurando a seleção original no final).
+- Parte B (núcleo, esqueleto): os arquivos gimpselectionbrushtool.h
+  e .c de uma ferramenta que herda de GimpSelectionTool, com
+  button_press/motion/button_release no canvas e start_x/start_y.
+  Ela NÃO deve criar nenhum botão/toggle próprio de modo: ela lê o
+  Modo em options->operation (GimpSelectionOptions), exatamente
+  como as ferramentas nativas, e os modificadores Shift/Ctrl
+  continuam funcionando por cima. Deixe explícito que ela SÓ
+  compila dentro do source tree do GIMP (registro em tools.c e
+  app/tools/meson.build, recompilando o GIMP) e NÃO compila com
+  gimptool. Marque com TODO os pontos que dependem da versão
+  exata do source tree.
+
+Entregáveis:
+- selecao-avancada.c (Parte A), gimpselectionbrushtool.c e .h
+  (Parte B), README.md com instalação, caso de teste passo a passo
+  e o limite arquitetural acima, e meson.build opcional para a
+  Parte A.
+- Código em C puro (sem lambda nem sintaxe de C++), com comentários
+  em pt-BR explicando cada parte.
+- Não invente que o código foi compilado se você não compilou:
+  diga claramente se compilou ou não, onde, e o que falta verificar.
+
+Caso de teste para documentar no README:
+1. Abrir a foto do gato; 2. Pincel de seleção no Modo Adicionar,
+   contornar a íris; 3. Trocar o Modo para Subtrair e corrigir o
+   excesso na pálpebra; 4. Pintar o coração vermelho dentro da
+   seleção; 5. Limpar a seleção e ver o coração vermelho vivo no
+   olho verde.
+Explique também por que a varinha falha no olho (íris verde, pupila
+preta e brilho branco são cores distantes, e a varinha só pega
+pixels contíguos parecidos).
+
+Responda em pt-BR. Não preciso enviar imagens: use a descrição
+acima da foto do gato; o código não depende da imagem exata.
+
+---
+ADENDO 2026-12-07 (depois que outra IA entregou uma versão):
+A versão da outra IA funciona numa janela auxiliar ("Seleção
+avançada — pincel auxiliar", Modo, Raio, Zoom até 400%, borda
+pontilhada e círculo do pincel), mas só abre numa janela separada.
+O objetivo agora é a INTEGRAÇÃO TOTAL: o pincel como ferramenta
+dentro do GIMP (caixa de ferramentas, opções com Modo nativo e
+Raio, mouse no canvas, zoom/pan e "marching ants" do próprio
+GIMP, undo por traço). Isso exige compilar o GIMP com a ferramenta
+no source tree (app/tools/), não dá para fazer via plugin.
+Correções que a versão v2 já inclui e que a próxima versão deve
+manter: Substituir/Interseção por traço (não por dab), gimp_ui_init
+com 2 argumentos, image_types e sensitivity nos procedimentos,
+undo group da sessão, coração centrado na seleção (não na imagem)
+e zoom até 1000%.
