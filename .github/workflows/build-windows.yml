@@ -3,9 +3,16 @@
 # Pincel de Selecao, empacota o instalador (Inno Setup) e
 # publica o Setup.exe como artefato (e como release, com tag).
 #
-# ATENCAO: este workflow AINDA NAO RODOU end-to-end. A primeira
-# execucao no GitHub e o teste. Coisas que podem precisar de
-# ajuste na primeira rodada:
+# ATENCAO: este workflow AINDA NAO RODOU end-to-end com sucesso.
+# As 2 primeiras execucoes (09/12/2026, runs #1 e #2) falharam no
+# passo "Configurar o build (meson)" com:
+#   Run-time dependency babl-0.1 found: NO
+#   meson.build:444:20: ERROR: Dependency "babl-0.1" not found
+# Causa: a lista de pacotes abaixo nao tinha babl nem gegl.
+# Corrigido em 2026-12-09, adicionando mingw-w64-clang-x86_64-babl
+# e mingw-w64-clang-x86_64-gegl. O Meson provavelmente pediria o
+# gegl em seguida, por isso os dois entraram juntos. Coisas que
+# podem precisar de ajuste na primeira rodada que passar do meson:
 #   - tempo: o build completo do GIMP leva 1 a 3 h; o limite do
 #     job esta em 360 min (maximo do GitHub). Se estourar, sera
 #     preciso cachear o build ou usar um runner maior.
@@ -65,6 +72,7 @@ jobs:
             mingw-w64-clang-x86_64-aalib
             mingw-w64-clang-x86_64-appstream
             mingw-w64-clang-x86_64-atk
+            mingw-w64-clang-x86_64-babl
             mingw-w64-clang-x86_64-bzip2
             mingw-w64-clang-x86_64-cairo
             mingw-w64-clang-x86_64-cfitsio
@@ -72,6 +80,7 @@ jobs:
             mingw-w64-clang-x86_64-fontconfig
             mingw-w64-clang-x86_64-freetype
             mingw-w64-clang-x86_64-gdk-pixbuf2
+            mingw-w64-clang-x86_64-gegl
             mingw-w64-clang-x86_64-gexiv2
             mingw-w64-clang-x86_64-ghostscript
             mingw-w64-clang-x86_64-glib2
