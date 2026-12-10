@@ -11,8 +11,15 @@
 # Causa: a lista de pacotes abaixo nao tinha babl nem gegl.
 # Corrigido em 2026-12-09, adicionando mingw-w64-clang-x86_64-babl
 # e mingw-w64-clang-x86_64-gegl. O Meson provavelmente pediria o
-# gegl em seguida, por isso os dois entraram juntos. Coisas que
-# podem precisar de ajuste na primeira rodada que passar do meson:
+# gegl em seguida, por isso os dois entraram juntos.
+# As runs #3, #4 e #5 (09/12/2026) ja passaram do meson e do ninja
+# (ninja 4m30s na #5), mas falharam no passo "Instalar o Inno Setup":
+# o Chocolatey retorna exit code 1 quando o Inno Setup 6.7.1 ja esta
+# pre-instalado na imagem windows-latest ("already installed",
+# "Chocolatey installed 0/1 packages"). Corrigido em 2026-12-09:
+# o passo agora so instala pelo choco se o ISCC.exe nao existir,
+# senao pula. Coisas que podem precisar de ajuste na primeira
+# rodada que passar do meson:
 #   - tempo: o build completo do GIMP leva 1 a 3 h; o limite do
 #     job esta em 360 min (maximo do GitHub). Se estourar, sera
 #     preciso cachear o build ou usar um runner maior.
@@ -158,7 +165,11 @@ jobs:
       - name: Instalar o Inno Setup
         shell: pwsh
         run: |
-          choco install innosetup --yes --no-progress
+          if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) {
+            choco install innosetup --yes --no-progress
+          } else {
+            Write-Host "Inno Setup ja instalado, pulando o choco install."
+          }
           & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' /?
 
       - name: Compilar o instalador
