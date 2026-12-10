@@ -1,0 +1,81 @@
+# Registro da ferramenta no source tree do GIMP 3.2.8
+# =====================================================
+# VERIFICADO contra a tag GIMP_3_2_8 (2026-12-07). Os trechos abaixo
+# sao copias literais dos arquivos reais, com as linhas a acrescentar
+# marcadas com "+". Nao ha "tools.c" no 3.2: o registro fica em
+# app/tools/gimp-tools.c. Nao ha lista separada de "ferramentas de
+# selecao": a ordem da caixa de ferramentas vem do array
+# register_funcs[] e o grupo (Retangulo/Elipse) vem de etc/toolrc.
+#
+# Arquivos da ferramenta (copiar para app/tools/):
+#   gimpselectionbrushtool.h
+#   gimpselectionbrushtool.c
+#   gimpselectionbrushtool-options.h
+#   gimpselectionbrushtool-options.c
+
+# --- 1. app/tools/meson.build -------------------------------------
+# Na lista libapptools_sources, entre 'gimpseamlessclonetool.c' e
+# 'gimpselectionoptions.c' (ordem alfabetica):
+#
+#   'gimpseamlessclonetool.c',
+# + 'gimpselectionbrushtool-options.c',
+# + 'gimpselectionbrushtool.c',
+#   'gimpselectionoptions.c',
+#   'gimpselectiontool.c',
+#
+# (Os headers nao precisam entrar na lista: o meson compila os .c e
+# os headers sao achados pelo include path de app/tools.)
+
+# --- 2. app/tools/gimp-tools.c -------------------------------------
+# a) Inclua o header, entre gimpscaletool.h e gimpsheartool.h
+#    (ordem alfabetica):
+#
+#   #include "gimpscaletool.h"
+# + #include "gimpselectionbrushtool.h"
+#   #include "gimpsheartool.h"
+#
+# b) No array register_funcs[] de gimp_tools_init(), na secao das
+#    ferramentas de selecao, depois de gimp_paint_select_tool_register:
+#
+#     gimp_foreground_select_tool_register,
+#     gimp_paint_select_tool_register,
+# +   gimp_selection_brush_tool_register,
+#
+#     /*  path tool */
+#
+#    A funcao gimp_selection_brush_tool_register() ja existe em
+#    gimpselectionbrushtool.c. A assinatura do callback e
+#    (GimpToolRegisterCallback, gpointer), sem o Gimp* -- igual a
+#    todas as ferramentas (tools-types.h). O id interno da
+#    ferramenta e "gimp-selection-brush-tool".
+
+# --- 3. etc/toolrc (opcional, so para perfis novos) ----------------
+# Para a ferramenta ja nascer dentro do grupo Retangulo/Elipse da
+# caixa de ferramentas em perfis novos, acrescente um GimpToolInfo
+# no primeiro GimpToolGroup do arquivo (o do retangulo):
+#
+# (GimpToolGroup "tool group"
+#     (visible yes)
+#     (active-tool "gimp-rect-select-tool")
+#     (children
+#         (GimpToolInfo "gimp-rect-select-tool"
+#             (icon-name "gimp-tool-rect-select")
+#             (visible yes))
+#         (GimpToolInfo "gimp-ellipse-select-tool"
+#             (icon-name "gimp-tool-ellipse-select")
+#             (visible yes))
+# +       (GimpToolInfo "gimp-selection-brush-tool"
+# +           (icon-name "gimp-tool-paintbrush")
+# +           (visible yes))))
+#
+# Perfis que ja existem (toolrc em %APPDATA%\GIMP\3.2\toolrc) nao
+# mudam sozinhos: arraste a ferramenta para o grupo no editor da
+# caixa de ferramentas (ou apague o toolrc e deixe o GIMP recriar).
+
+# --- 4. Conferir ----------------------------------------------------
+# Depois de colar, reconfigure e compile na raiz do source tree:
+#
+#   meson setup _build-clang64 --reconfigure
+#   ninja -C _build-clang64
+#
+# O primeiro erro de compilacao, se houver, dira a linha exata.
