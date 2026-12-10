@@ -1,3 +1,6 @@
+![Demonstração do projeto](assets/selectlabio1.gif)
+
+![Demonstração do projeto](assets/selectlabio2.gif)
 # Instalador — GIMP 3.2.8 integrado (Windows)
 
 Empacota um GIMP 3.2.8 **já compilado com a ferramenta Pincel de
