@@ -1,0 +1,34 @@
+# Build do GIMP (fonte clonado e diretorios de build/install)
+gimp-3.2-fonte/
+gimp-3.2-build/
+_build*/
+_install/
+_build-clang64/
+
+# Simbolos de debug e binarios gerados (o script de instalacao do
+# GIMP copia .pdb para junto dos plug-ins; eles nao entram no repo)
+*.pdb
+*.exe
+*.dll
+*.o
+*.obj
+*.a
+*.lib
+*.so
+
+# Saida do instalador Inno Setup
+instalador/Output/
+
+# Artefatos do Meson
+meson-private/
+meson-info/
+meson-logs/
+.mesonpy/
+
+# Python
+__pycache__/
+*.pyc
+
+# Windows / sistema
+Thumbs.db
+Desktop.ini
