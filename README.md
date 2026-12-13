@@ -41,88 +41,9 @@ sem isso, em Substituir só a última pincelada ficaria, e em
 Interseção o traço encolheria a cada dab) e um traço = um passo de
 undo (`Ctrl+Z` desfaz o traço inteiro).
 
-## Instalação rápida — plugin-janela (recomendado para começar)
-
-Requisitos: Windows 10 1903+ ou Windows 11, 64 bits, GIMP 3.2.8 e MSYS2 com o pacote
-do GIMP (`mingw-w64-clang-x86_64-gimp`, que traz o `gimptool-3.2`).
-
-1. Baixe esta pasta `plugin-janela/` (ou o repositório inteiro).
-2. Dê dois cliques em **`instalar-plugin.bat`**.
-   Ele verifica `gimptool-3.2`, `clang` e `pkg-config`, compila
-   (`gimptool-3.2 --build selecao-avancada-v2.c`) e instala
-   (`gimptool-3.2 --install selecao-avancada-v2.c`).
-   Se algo faltar, ele diz o que falta em vez de falhar em silêncio.
-3. Feche o GIMP e abra de novo.
-4. O pincel está em **Ferramentas → Selection Tools → Pincel de
-   seleção (janela auxiliar)**.
-
-Sem o `.bat`, no terminal MSYS2 **CLANG64**, na pasta
-`plugin-janela/`:
-
-```bash
-gimptool-3.2 --build selecao-avancada-v2.c
-gimptool-3.2 --install selecao-avancada-v2.c
-```
-
-Detalhes em [`plugin-janela/README.md`](plugin-janela/README.md).
-
-## Instalação — GIMP integrado (a ferramenta dentro do GIMP)
-
-Há dois caminhos:
-
-- **Instalador pronto (Windows):** veja
-  [`instalador/README.md`](instalador/README.md). Ele empacota um
-  GIMP 3.2.8 já compilado com a ferramenta dentro, e instala em
-  `C:\Program Files\GIMP 3.2 Selection Brush`. O empacotamento roda
-  na máquina de quem compilou o GIMP (com o Inno Setup); o
-  instalador **não** inclui o plugin-janela — o GIMP integrado já
-  tem a ferramenta.
-- **Compilar você mesmo:** passo a passo completo em
-  [`integracao-total/INTEGRACAO_TOTAL.md`](integracao-total/INTEGRACAO_TOTAL.md)
-  — dependências (`pacman`, 53 pacotes `mingw-w64-clang-x86_64-*`),
-  clone do fonte (`--branch GIMP_3_2_8`), `aplicar-registro.py`
-  (copia os 4 arquivos da ferramenta para `app/tools/` e aplica o
-  registro em `gimp-tools.c`, `meson.build` e `toolrc`),
-  `meson setup` + `ninja` + `ninja install`.
-
-Antes de empacotar, a árvore precisa estar em **modo de
-distribuição**: o build padrão é modo de desenvolvimento (com
-`-Drelocatable-bundle=no`), e um instalador feito dele instala um
-GIMP que não abre em outro PC — faltam as DLLs de runtime do MSYS2
-(`libglib-2.0-0.dll`, `libgobject`, `libintl`, `libgio`...) e os
-caminhos dos dados apontam para a pasta do build. Reconfigure para
-`yes`, recompile, junte as DLLs e só então apague os `*.pdb` e rode
-o `empacotar.bat` (passo a passo completo em
-[`integracao-total/INTEGRACAO_TOTAL.md`](integracao-total/INTEGRACAO_TOTAL.md#distribuir-instalador),
-seção "Distribuir (instalador)"):
-
-```bash
-cd /d/projetoplugingimp/gimp-3.2-fonte
-meson setup --reconfigure _build-clang64 -Drelocatable-bundle=yes
-ninja -C _build-clang64
-ninja -C _build-clang64 install
-bash instalador/empacotar-dlls.sh
-find /d/projetoplugingimp/gimp-3.2-build/_install -name '*.pdb' -delete
-```
-
-Os arquivos `*.pdb` precisam ser apagados porque o script de
-instalação do GIMP copia os símbolos de debug para junto de cada
-plug-in, e o GIMP tenta executá-los como plug-ins ("Exec format
-error"). São só símbolos de debug; apagar não afeta nada.
-
-## Como testar — o olho do gato
-
-1. Abra a foto do gato (ou a da astronauta).
-2. Escolha o **Selection Brush** na caixa de ferramentas (grupo
-   Retângulo/Elipse) ou em **Ferramentas → Selection Tools →
-   Selection Brush**. No plugin-janela, abra o pincel pelo menu.
-3. Nas opções, deixe Modo = **Adicionar** e Raio = 20.
-4. Dê zoom no canvas (400%–1000%) e contorne a íris. A borda
-   "marching ants" aparece sozinha.
-5. Troque o Modo para **Subtrair** e apague o excesso na pálpebra.
-6. Com a seleção ativa, pinte de vermelho dentro dela com o Pincel
-   normal (ou o Balde de Tinta): a cor fica só dentro do olho.
-7. `Ctrl+Z` desfaz um traço inteiro; `Ctrl+Shift+A` limpa a seleção.
+## Instalação rápida — 
+baixe GIMP-3.2-Selection-Brush-Setup.exe em releases  https://github.com/majimplay/gimp-selection-brush/releases/tag/v1.0.1
+e execute e siga as instrucoes .
 
 ### Por que a Varinha Mágica falha no olho
 
