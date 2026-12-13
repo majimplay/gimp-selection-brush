@@ -39,6 +39,14 @@
 #     na arvore. Sem isso o GEGL nao carrega operacoes como o
 #     "gegl:seamless-clone" e o GIMP para com "GEGL operation
 #     missing!".
+# 9b. Fechamento transitivo: repete o ldd na arvore inteira
+#     (incluindo as DLLs recem-copiadas para bin/) ate nao aparecer
+#     DLL nova. Sem isso faltam as dependencias DAS dependencias:
+#     o file-ps.exe precisa do libgs-10.dll (Ghostscript), que por
+#     sua vez precisa de libidn-12.dll e libjbig2dec-0.dll, e o
+#     passo 1 so copiou o libgs. Resultado no Windows 10 limpo
+#     (teste em VM, 2026-12-13): duas telas de erro do file-ps.exe
+#     ao abrir o GIMP, que so abria depois de clicar OK nas duas.
 # 10. Testa o gimp-console SEM o MSYS2 no PATH.
 #
 #  Depois daqui: apague os .pdb e rode o empacotar.bat.
@@ -152,6 +160,48 @@ done | sort -u > /tmp/dlls-modulos.txt
 echo "DLLs dos modulos: $(wc -l < /tmp/dlls-modulos.txt)"
 while IFS= read -r dll; do cp -n "$dll" bin/; done < /tmp/dlls-modulos.txt
 echo "DLLs em bin/ agora: $(ls bin/*.dll | wc -l)"
+
+echo "== 9b. Fechamento transitivo das DLLs =="
+# O passo 1 copia as DLLs que os binarios da arvore pedem, mas nao
+# as DLLs que ESSAS DLLs pedem. Ex.: file-ps.exe -> libgs-10.dll
+# (Ghostscript) -> libidn-12.dll, libjbig2dec-0.dll. Na maquina de
+# build o MSYS2 no PATH esconde a falta; no PC de quem instala,
+# o GIMP abre com telas de erro do file-ps.exe (VM Windows 10
+# limpa, 2026-12-13). Por isso repete o ldd na arvore inteira,
+# agora incluindo bin/, ate nao entrar DLL nova.
+for passe in 1 2 3 4 5; do
+  find . -type f \( -name '*.exe' -o -name '*.dll' \) -print0 |
+  while IFS= read -r -d '' f; do
+    ldd "$f" 2>/dev/null | awk '/=> \/clang64\// {print $3}'
+  done | sort -u > /tmp/dlls-fechamento.txt
+  novas=0
+  while IFS= read -r dll; do
+    base=$(basename "$dll")
+    if [ ! -e "bin/$base" ]; then
+      cp "$dll" bin/
+      novas=$((novas + 1))
+      echo "  + $base"
+    fi
+  done < /tmp/dlls-fechamento.txt
+  echo "passe $passe: $novas DLLs novas (bin/ com $(ls bin/*.dll | wc -l) DLLs)"
+  if [ "$novas" -eq 0 ]; then
+    break
+  fi
+done
+
+# Guarda especifica do caso que quebrou: se o plug-in PostScript
+# esta na arvore, as DLLs do Ghostscript tem que estar em bin/.
+# Se um dia os nomes mudarem de versao, atualize esta lista.
+if find . -name 'file-ps.exe' | grep -q .; then
+  for dll in libgs-10.dll libidn-12.dll libjbig2dec-0.dll; do
+    if [ ! -e "bin/$dll" ]; then
+      echo "[ERRO] file-ps.exe presente mas bin/$dll faltando."
+      echo "O GIMP abriria com tela de erro no PC de quem instalar."
+      exit 1
+    fi
+  done
+  echo "file-ps: libgs, libidn e libjbig2dec presentes em bin/."
+fi
 
 echo "== 10. Teste: gimp-console SEM o MSYS2 no PATH =="
 PATH=/usr/bin:/bin "$INSTALL_TREE/bin/gimp-console-3.2.exe" --version

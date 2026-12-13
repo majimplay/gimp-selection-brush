@@ -49,7 +49,7 @@
 #endif
 
 #define AppName "GIMP 3.2 Selection Brush"
-#define AppVersion "1.0"
+#define AppVersion "1.0.1"
 #define AppPublisher "Fabricio"
 #define AppExe "bin\\gimp-3.2.exe"
 
@@ -63,6 +63,14 @@ DefaultDirName={commonpf}\GIMP 3.2 Selection Brush
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 ArchitecturesInstallIn64BitMode=x64compatible
+; GIMP 3.2.8 oficial exige Windows 10 versao 1903 (build 18362)
+; ou mais novo. Sem esta linha o instalador instala ate no
+; Windows 7 e o GIMP so falha ao abrir, com o erro criptico de
+; falta do api-ms-win-crt-runtime-l1-1-0.dll (Universal C Runtime,
+; que no Windows 7/8.1 nao vem no sistema; testado em 2026-12-13
+; numa VM Windows 7 em hungaro). Com MinVersion o Inno Setup
+; avisa na hora e nao instala.
+MinVersion=10.0.18362
 PrivilegesRequired=admin
 OutputDir=Output
 OutputBaseFilename=GIMP-3.2-Selection-Brush-Setup
